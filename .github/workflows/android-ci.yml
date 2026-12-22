@@ -2,7 +2,6 @@ name: Android CI
 
 on:
   push:
-    branches: [ "master", "main" ]
   pull_request:
     branches: [ "master", "main" ]
 
@@ -23,6 +22,9 @@ jobs:
 
       - name: Setup Gradle (Caching & Wrapper)
         uses: gradle/actions/setup-gradle@v3
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
       - name: Run Unit Tests & Build Debug APK
         run: ./gradlew testDebugUnitTest assembleDebug
