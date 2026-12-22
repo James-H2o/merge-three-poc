@@ -2,6 +2,7 @@ name: Android CI
 
 on:
   push:
+    branches: [ "master", "main" ]
   pull_request:
     branches: [ "master", "main" ]
 
@@ -13,21 +14,42 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
 
       - name: Setup Gradle (Caching & Wrapper)
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run Unit Tests & Build Debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Check PR diff size
+        if: github.event_name == 'pull_request'
+        run: |
+          CHANGES=$(git diff --numstat "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" 2>/dev/null || echo "")
+          TOTAL_LINES=0
+          if [ -n "$CHANGES" ]; then
+            while read -r added deleted file; do
+              if [ "$added" != "-" ] && [ "$deleted" != "-" ]; then
+                TOTAL_LINES=$((TOTAL_LINES + added + deleted))
+              fi
+            done <<< "$CHANGES"
+          fi
+          echo "Total changed lines: $TOTAL_LINES"
+          if [ "$TOTAL_LINES" -gt 800 ]; then
+            echo "::warning::PR size is $TOTAL_LINES lines (exceeds 800 threshold). Consider breaking into smaller PRs."
+          fi
+
+      - name: Run Unit Tests, Lint & Build Debug APK
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
